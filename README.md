@@ -51,13 +51,27 @@ Saved web pages keep the article and lose the site's menus, scripts, forms and f
 
 ## Use it
 
-You need Python 3 and two packages:
+### On a Mac: the app
+
+[**Download Not AO3 for Mac**](https://github.com/ssskay/not-ao3/releases/latest) (macOS 12 or newer, Apple Silicon and Intel). Open the DMG, drag **Not AO3** into Applications, and open it. It's signed and notarized, and it carries its own copy of Python, so there's nothing else to install.
+
+The archive opens in its own window with the demo shelf. To add your own works:
+
+- click **Post** and upload files or paste links,
+- drag files onto the Not AO3 icon in the Dock, or use **File → Add Files to Shelf…**,
+- or drop files into the `not-ao3/shelf` folder in your home folder (**File → Open Shelf Folder**).
+
+Once your shelf has files, it replaces the demo. Everything the app makes lives in `~/not-ao3`: `shelf/` (your files), `site/` (the built archive), `logs/` and `audits/`. **View → Bigger Text** makes the text bigger, and the size is remembered.
+
+### Anywhere else: Python
+
+You need Python 3.12 or newer and two packages:
 
 ```
 pip3 install markdown pypdf
 ```
 
-On a Mac, double-click **Open Archive.command**. It builds the site, opens it in your browser, and rebuilds whenever you add or change a file. It stops after 3 hours with no page loads.
+On a Mac without the app, you can also double-click **Open Archive.command**. It builds the site, opens it in your browser, and rebuilds whenever you add or change a file. It stops after 3 hours with no page loads.
 
 From a terminal:
 
@@ -67,7 +81,7 @@ python3 notao3.py build      # just build into site/
 python3 notao3.py selftest   # build the demo shelf and check every page
 ```
 
-**Adding works:** click **Post** in the header, then upload files or paste links to articles. The archive saves them into `shelf/` (the fandom you type becomes a folder) and opens the new work. Posting only works on a copy running on your own computer, because a static host like GitHub Pages can't save files. You can also drop files straight into `shelf/`.
+**Adding works:** click **Post** in the header, then upload files or paste links to articles. The archive saves them into `shelf/` (the fandom you type becomes a folder) and opens the new work. Posting only works in the app or a copy running on your own computer, because a static host like GitHub Pages can't save files. You can also drop files straight into `shelf/`.
 
 Your files go in `shelf/`. If `shelf/` is empty, the demo shelf is used. `shelf/` and `site/` are in `.gitignore`, so your own files never end up in the repo.
 

@@ -9,3 +9,6 @@ __pycache__/
 *.app/
 *.zip
 _incoming/
+# Mac app build output (the DMG goes on GitHub Releases)
+packaging/build/
+*.dmg

@@ -38,6 +38,10 @@ from xml.etree import ElementTree as ET
 
 VERSION = "1.0.0"
 ROOT = Path(__file__).resolve().parent
+# Where your shelf, the built site, logs and audits live. Same folder as this script by default;
+# the Mac app sets NOTAO3_HOME (~/not-ao3) because files inside a signed app can't be changed.
+DATA = Path(os.environ.get("NOTAO3_HOME") or ROOT).expanduser().resolve()
+IN_APP = bool(os.environ.get("NOTAO3_APP"))
 ASSETS = ROOT / "assets"
 SITE_NAME = "I Can't Believe It's Not AO3"
 REPO_URL = "https://github.com/ssskay/not-ao3"
@@ -56,7 +60,7 @@ def setup_logging(verbose=False, log_dir=None):
     sh.setLevel(logging.DEBUG if verbose else logging.INFO)
     sh.setFormatter(fmt)
     log.addHandler(sh)
-    log_dir = Path(log_dir or ROOT / "logs")
+    log_dir = Path(log_dir or DATA / "logs")
     try:
         log_dir.mkdir(parents=True, exist_ok=True)
         fh = logging.FileHandler(log_dir / "notao3.log", encoding="utf-8")
@@ -1544,10 +1548,11 @@ class Site:
         ratings = "".join(f"<option>{r}</option>" for r in ("General Audiences", "Teen And Up Audiences", "Mature", "Explicit", "Not Rated"))
         body = (
             "<h2 class=\"heading\">Post New Work</h2>"
-            "<div id=\"nao-post-offline\" class=\"notice\" hidden><p>Posting works on a copy of this archive running on your own "
-            f"computer. This site is a static copy, so it can't save anything. To run your own: get the code from "
-            f"<a href=\"{REPO_URL}\">{e(REPO_URL.split('//')[1])}</a>, then double-click <b>Open Archive.command</b> "
-            "(Mac) or run <code>python3 notao3.py serve</code>. You can also drop files into its <code>shelf</code> folder.</p></div>"
+            "<div id=\"nao-post-offline\" class=\"notice\" hidden><p>Posting works in the Not AO3 app, which runs on your own "
+            "computer. This site is a copy, so it can't save anything.</p>"
+            f"<p><a href=\"{REPO_URL}/releases/latest\"><b>Download for Mac</b></a> · On Windows or Linux, get the code from "
+            f"<a href=\"{REPO_URL}\">{e(REPO_URL.split('//')[1])}</a> and run <code>python3 notao3.py serve</code>. "
+            "Either way, you can also drop files into the <code>shelf</code> folder.</p></div>"
             "<form id=\"nao-post\" class=\"post work\" hidden><fieldset><legend>Work</legend><dl>"
             "<dt><label for=\"nao-files\">Files</label></dt><dd><input type=\"file\" id=\"nao-files\" multiple "
             "accept=\".md,.markdown,.txt,.html,.htm,.epub,.pdf\"><p class=\"footnote\">Markdown, text, saved web pages, EPUB or PDF.</p></dd>"
@@ -1625,10 +1630,25 @@ class Site:
 def pick_shelf(arg):
     if arg:
         return Path(arg).expanduser().resolve()
-    mine = ROOT / "shelf"
+    mine = DATA / "shelf"
     if mine.exists() and scan_shelf(mine):
         return mine
-    return ROOT / "demo-shelf"
+    return demo_shelf()
+
+
+def demo_shelf():
+    """The demo shelf. Building writes clean copies into the shelf, so when the data folder isn't
+    this script's folder (the Mac app), work from a copy in the data folder, refreshed per version."""
+    src = ROOT / "demo-shelf"
+    if DATA == ROOT:
+        return src
+    dst, stamp = DATA / ".demo-shelf", DATA / ".demo-shelf" / ".version"
+    if not (stamp.exists() and stamp.read_text().strip() == VERSION):
+        log.info("copying the demo shelf to %s", dst)
+        shutil.rmtree(dst, ignore_errors=True)
+        shutil.copytree(src, dst)
+        stamp.write_text(VERSION)
+    return dst
 
 
 def build(shelf, out, strict=False):
@@ -1660,8 +1680,8 @@ def build(shelf, out, strict=False):
     site = Site(works, tmp, cfg)
     site.build()
     try:
-        audits = ROOT / "audits"
-        audits.mkdir(exist_ok=True)
+        audits = DATA / "audits"
+        audits.mkdir(parents=True, exist_ok=True)
         (audits / f"{dt.datetime.now():%Y-%m-%d-%H%M%S}-import-report.md").write_text(site.report_md, encoding="utf-8")
     except OSError as ex:
         log.warning("couldn't write the import report to audits/ (%s)", ex)
@@ -1769,7 +1789,8 @@ def serve(shelf_arg, out, port, open_browser=True, idle_hours=3.0):
     import webbrowser
     state = {"shelf": pick_shelf(shelf_arg), "fp": None, "last_hit": time.time()}
     lock = threading.Lock()
-    post_shelf = Path(shelf_arg).expanduser().resolve() if shelf_arg else ROOT / "shelf"
+    post_shelf = Path(shelf_arg).expanduser().resolve() if shelf_arg else DATA / "shelf"
+    post_shelf.mkdir(parents=True, exist_ok=True)
 
     def rebuild(reason):
         with lock:
@@ -1833,6 +1854,9 @@ def serve(shelf_arg, out, port, open_browser=True, idle_hours=3.0):
                 now = shelf_fingerprint(pick_shelf(shelf_arg)) + shelf_fingerprint(post_shelf)
                 if now != state["fp"] and not lock.locked():
                     rebuild("shelf changed")
+                if IN_APP and os.getppid() == 1:
+                    log.info("the app closed, stopping")
+                    os._exit(0)
                 if idle_hours and time.time() - state["last_hit"] > idle_hours * 3600:
                     log.info("no page loads for %.0f hours, stopping", idle_hours)
                     os._exit(0)
@@ -2015,15 +2039,15 @@ def selftest():
 
     passed = sum(ok for _, ok, _ in checks)
     stamp = dt.datetime.now().strftime("%Y-%m-%d-%H%M%S")
-    audit_dir = ROOT / "audits"
-    audit_dir.mkdir(exist_ok=True)
+    audit_dir = DATA / "audits"
+    audit_dir.mkdir(parents=True, exist_ok=True)
     report = audit_dir / f"{stamp}-selftest.md"
     report.write_text(
         f"# Selftest {stamp}\n\nnotao3 {VERSION}, Python {sys.version.split()[0]}. "
         f"{passed}/{len(checks)} checks passed.\n\n"
         + "\n".join(f"- {'PASS' if ok else 'FAIL'} {name}" + (f" ({d})" if d else "") for name, ok, d in checks) + "\n",
         encoding="utf-8")
-    log.info("%d/%d checks passed; audit written to %s", passed, len(checks), report.relative_to(ROOT))
+    log.info("%d/%d checks passed; audit written to %s", passed, len(checks), report)
     return passed == len(checks)
 
 
@@ -2035,18 +2059,19 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd")
     b = sub.add_parser("build", help="build the site")
     b.add_argument("--shelf", help="folder of files (default: shelf/, or demo-shelf/ if shelf/ is empty)")
-    b.add_argument("--out", default=str(ROOT / "site"))
+    b.add_argument("--out", default=str(DATA / "site"))
     b.add_argument("--strict", action="store_true", help="fail if any file can't be read")
     s = sub.add_parser("serve", help="build, open in the browser, rebuild when the shelf changes")
     s.add_argument("--shelf")
-    s.add_argument("--out", default=str(ROOT / "site"))
+    s.add_argument("--out", default=str(DATA / "site"))
     s.add_argument("--port", type=int, default=8033)
     s.add_argument("--no-open", action="store_true")
     s.add_argument("--idle-hours", type=float, default=3.0, help="stop after this long with no page loads (0 = never)")
     sub.add_parser("selftest", help="build the demo shelf and check every page")
     args = ap.parse_args(argv)
     setup_logging(args.verbose)
-    log.debug("notao3 %s, python %s", VERSION, sys.version.split()[0])
+    log.debug("notao3 %s, python %s, data folder %s%s", VERSION, sys.version.split()[0], DATA,
+              " (Mac app)" if IN_APP else "")
     if args.cmd == "build":
         build(pick_shelf(args.shelf), Path(args.out), args.strict)
     elif args.cmd == "serve":
