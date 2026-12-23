@@ -1272,7 +1272,7 @@ class Site:
             "<div class=\"clear\"></div></div></div>"
             "<div id=\"footer\" role=\"contentinfo\" class=\"region\"><ul class=\"navigation actions\" role=\"navigation\">"
             "<li class=\"module group\"><h4 class=\"heading\">About</h4><ul class=\"menu\">"
-            f"<li>Built with <a href=\"{REPO_URL}\">{e(SITE_NAME)}</a>, a reader that shows files in an AO3-style layout.</li>"
+            f"<li>Built with <a href=\"{REPO_URL}\">{e(SITE_NAME)}</a>, a reader that shows files in an AO3-style layout. Made by <a href=\"https://sarakay.me\">Sara Kay</a>.</li>"
             "<li>Every work belongs to its author. Work pages link to the original where there is one.</li>"
             f"<li><a href=\"{r('report.html')}\">Import report</a></li></ul></li>"
             "<li class=\"module group\"><h4 class=\"heading\">Credits</h4><ul class=\"menu\">"
