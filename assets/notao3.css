@@ -26,6 +26,7 @@
 @media only screen and (max-width: 42em) {
   .nao-fandoms { columns: 1; }
   .nao-filters input[type=search] { width: 100%; }
+  .nao-filters select { max-width: 100%; box-sizing: border-box; }
   .blurb dl.stats { float: none; display: flex; flex-wrap: wrap; gap: .1em .3em; text-align: left;
     margin: .5em 0 0; padding: 0; white-space: normal; }
   .blurb dl.stats dd { margin-right: .6em; }
